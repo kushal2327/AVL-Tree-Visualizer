@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AVL Tree Visualizer — Smooth Rotations</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <h1>AVL Tree Visualizer</h1>
+
+  <div class="control-panel">
+    <div class="left-section">
+      <div class="input-row">
+        <label>Value to insert</label>
+        <input id="insertValue" type="number" placeholder="">
+        <button id="insertBtn" class="insert">Insert</button>
+      </div>
+
+      <div class="input-row">
+        <label>Value to delete</label>
+        <input id="deleteValue" type="number" placeholder="">
+        <button id="deleteBtn" class="delete">Delete</button>
+      </div>
+    </div>
+
+    <div class="right-section">
+      <button id="stepBack" class="back">Back</button>
+      <button id="stepFwd" class="forward">Forward</button>
+      <button id="printBtn" class="print">Print In-Order</button>
+    </div>
+  </div>
+
+  <div class="speed-controls">
+    <span>Speed:</span>
+    <button id="speed1x" class="speed-btn active">1x</button>
+    <button id="speed2x" class="speed-btn">2x</button>
+    <button id="speed3x" class="speed-btn">3x</button>
+    <button id="speed4x" class="speed-btn">4x</button>
+  </div>
+
+  <svg id="tree" width="1000" height="520"></svg>
+  <div id="steps">Ready.</div>
+  <div id="printOutput"></div>
+
+  <script src="visualizer.js"></script>
+</body>
+</html>
