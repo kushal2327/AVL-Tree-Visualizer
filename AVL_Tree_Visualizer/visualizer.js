@@ -1,5 +1,3 @@
-// visualizer.js - Fixed AVL balancing logic with Speed Controls
-
 const svg = d3.select("#tree");
 const width = +svg.attr("width");
 const height = +svg.attr("height");
@@ -10,20 +8,17 @@ let nodeIdCounter = 0;
 let timeline = [];
 let timelineIndex = -1;
 
-// ---------------- Animation Speed Control ----------------
-let animationSpeed = 1.0; // 1.0 = normal speed
+let animationSpeed = 1.0;
 
 function getAdjustedDuration(baseDuration) {
   return baseDuration / animationSpeed;
 }
 
 function updateSpeedButtons() {
-  // Remove active class from all buttons
   document.querySelectorAll('.speed-btn').forEach(btn => {
     btn.classList.remove('active');
   });
   
-  // Add active class to current speed button
   const activeButton = document.getElementById(`speed${animationSpeed}x`);
   if (activeButton) {
     activeButton.classList.add('active');
@@ -35,7 +30,6 @@ function setAnimationSpeed(speed) {
   updateSpeedButtons();
 }
 
-// ---------------- AVL data structures & algorithm (records path)
 class VNode {
   constructor(value) {
     this.id = ++nodeIdCounter;
@@ -71,10 +65,9 @@ class AVL {
     } else if(value > node.value) {
       node.right = this._insert(node.right, value, path);
     } else {
-      return node; // Duplicate values not allowed
+      return node;
     }
     
-    // Update height and balance factor
     node.height = 1 + Math.max(this._height(node.left), this._height(node.right));
     node.balance = this._height(node.left) - this._height(node.right);
     
@@ -102,23 +95,18 @@ class AVL {
     } else {
       path.push({type:"delete", node});
       
-      // Case 1: No child or one child
       if(!node.left) {
         return node.right;
       } else if(!node.right) {
         return node.left;
       }
       
-      // Case 2: Two children - find inorder predecessor (largest in left subtree)
-      // This gives better balance in AVL trees
       let pred = this._max(node.left);
       
-      // Create a new node to replace the deleted one (so we get a new ID for visualization)
       const newNode = new VNode(pred.value);
       newNode.left = node.left;
       newNode.right = node.right;
       
-      // Delete the predecessor from the left subtree
       newNode.left = this._delete(newNode.left, pred.value, path);
       
       path.push({type:"replace", replaced:node, with:newNode});
@@ -127,7 +115,6 @@ class AVL {
 
     if (!node) return node;
 
-    // Update height and balance factor
     node.height = 1 + Math.max(this._height(node.left), this._height(node.right));
     node.balance = this._height(node.left) - this._height(node.right);
     
@@ -170,26 +157,22 @@ class AVL {
     
     const balance = node.balance;
     
-    // Left Left Case
     if (balance > 1 && this.getBalance(node.left) >= 0) {
       path.push({type:"rotate", kind:"LL", pivot:node});
       return this._rightRotate(node);
     }
     
-    // Left Right Case
     if (balance > 1 && this.getBalance(node.left) < 0) {
       path.push({type:"rotate", kind:"LR", pivot:node});
       node.left = this._leftRotate(node.left);
       return this._rightRotate(node);
     }
     
-    // Right Right Case
     if (balance < -1 && this.getBalance(node.right) <= 0) {
       path.push({type:"rotate", kind:"RR", pivot:node});
       return this._leftRotate(node);
     }
     
-    // Right Left Case
     if (balance < -1 && this.getBalance(node.right) > 0) {
       path.push({type:"rotate", kind:"RL", pivot:node});
       node.right = this._rightRotate(node.right);
@@ -203,15 +186,12 @@ class AVL {
     const x = y.left;
     const T2 = x.right;
 
-    // Perform rotation
     x.right = y;
     y.left = T2;
 
-    // Update heights
     y.height = Math.max(this._height(y.left), this._height(y.right)) + 1;
     x.height = Math.max(this._height(x.left), this._height(x.right)) + 1;
 
-    // Update balances
     y.balance = this.getBalance(y);
     x.balance = this.getBalance(x);
 
@@ -222,15 +202,12 @@ class AVL {
     const y = x.right;
     const T2 = y.left;
 
-    // Perform rotation
     y.left = x;
     x.right = T2;
 
-    // Update heights
     x.height = Math.max(this._height(x.left), this._height(x.right)) + 1;
     y.height = Math.max(this._height(y.left), this._height(y.right)) + 1;
 
-    // Update balances
     x.balance = this.getBalance(x);
     y.balance = this.getBalance(y);
 
@@ -246,7 +223,6 @@ class AVL {
     return null;
   }
 
-  // Helper to check if tree is balanced
   isBalanced(node = this.root) {
     if (!node) return true;
     
@@ -259,14 +235,12 @@ class AVL {
 
 const avl = new AVL();
 
-// ---------------- Animation queue ----------------
 let animQueue = [];
 let playing = false;
 function enqueue(fn){ animQueue.push(fn); if(!playing) runQueue(); }
 async function runQueue(){ playing=true; while(animQueue.length){ const fn=animQueue.shift(); try{ await fn(); }catch(e){ console.error(e);} } playing=false; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// ---------------- Improved Tree Layout ----------------
 function computePositions(root){
   if(!root) return {nodes:[], links:[]};
   
@@ -332,7 +306,6 @@ function computePositions(root){
   return {nodes, links};
 }
 
-// Calculate the point on the circle's circumference given center and target
 function getCircleEdgePoint(source, target, radius) {
   const dx = target.x - source.x;
   const dy = target.y - source.y;
@@ -347,29 +320,24 @@ function getCircleEdgePoint(source, target, radius) {
   };
 }
 
-// Calculate both start and end points for the edge
 function getEdgePoints(source, target, radius) {
   const start = getCircleEdgePoint(source, target, radius);
   const end = getCircleEdgePoint(target, source, radius);
   return { start, end };
 }
 
-// straight line between nodes connecting to circle surfaces
 function straightLine(s, t) {
   const edgePoints = getEdgePoints(s, t, nodeRadius);
   return `M ${edgePoints.start.x} ${edgePoints.start.y} L ${edgePoints.end.x} ${edgePoints.end.y}`;
 }
 
-// draw static skeleton quickly (no transitions)
 function drawStatic(root){
   const {nodes, links} = computePositions(root);
   
-  // links
   const linkSel = svg.selectAll("path.link").data(links, d => d.sourceId + "-" + d.targetId);
   linkSel.enter().append("path").attr("class", "link").attr("d", d => straightLine(d.source, d.target));
   linkSel.exit().remove();
   
-  // nodes
   const nodeSel = svg.selectAll("g.node").data(nodes, d => d.id);
   const gEnter = nodeSel.enter().append("g").attr("class", "node").attr("transform", d => `translate(${d.x},${d.y})`);
   gEnter.append("circle").attr("r", nodeRadius);
@@ -379,13 +347,11 @@ function drawStatic(root){
   nodeSel.exit().remove();
 }
 
-// animate whole tree to new positions (nodes and links)
 function animateTreeTransition(baseDuration = 700, arcMap = null){
   const duration = getAdjustedDuration(baseDuration);
   return new Promise(resolve => {
     const {nodes, links} = computePositions(avl.root);
 
-    // LINKS
     const linkSel = svg.selectAll("path.link").data(links, d => d.sourceId + "-" + d.targetId);
     const linkEnter = linkSel.enter().insert("path", "g").attr("class", "link")
       .attr("d", d => {
@@ -416,7 +382,6 @@ function animateTreeTransition(baseDuration = 700, arcMap = null){
 
     linkSel.exit().transition().duration(getAdjustedDuration(duration/2)).attr("opacity", 0).remove();
 
-    // NODES
     const nodeSel = svg.selectAll("g.node").data(nodes, d => d.id);
 
     const nodeEnter = nodeSel.enter().append("g").attr("class", "node")
@@ -467,7 +432,6 @@ function animateTreeTransition(baseDuration = 700, arcMap = null){
   });
 }
 
-// highlight node helper
 async function highlightNode(nodeRef, cls="glow-red", ms=700){
   svg.selectAll("g.node").classed("glow-red", false);
   svg.selectAll("g.node").classed("glow-yellow", false);
@@ -477,59 +441,46 @@ async function highlightNode(nodeRef, cls="glow-red", ms=700){
   svg.selectAll("g.node").filter(d => d && d.id === nodeRef.id).classed(cls, false);
 }
 
-// animate traversal: show floating node moving along path and gets attached directly
 async function animateTraversalAndPlace(path, value){
   const fid = "float-" + Date.now();
   const startX = 30, startY = height - 30;
   
-  // Create floating node (yellow color for traversal)
   svg.append("g").attr("id", fid).attr("transform", `translate(${startX},${startY})`)
     .append("circle").attr("r", 18).attr("fill", "orange");
   svg.select(`#${fid}`).append("text").attr("y",4).attr("text-anchor","middle").attr("fill","white").text(value);
 
-  // move along visited nodes if any
   const visits = path.filter(p => p.type === "visit");
   for(let step of visits){
     const node = step.node;
-    // recompute positions to ensure node has _x/_y
     computePositions(avl.root);
     const tx = node._x || centerX, ty = node._y || height - 60;
-    // glow the node
     await highlightNode(node, "glow-red", getAdjustedDuration(450));
-    // move floating a bit near node (above)
     await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(550)).attr("transform", `translate(${tx},${ty - 40})`).on("end", res));
     await sleep(getAdjustedDuration(120));
   }
 
-  // Find the final position where the new node should be placed
   const created = path.slice().reverse().find(p => p.type === "create");
   if (!created) return;
 
   const targetNode = created.node;
   
-  // Calculate the final position based on the parent node
   let finalX = centerX, finalY = 80;
   
   if (visits.length > 0) {
     const lastVisit = visits[visits.length - 1];
     const parentNode = lastVisit.node;
     
-    // Determine if it should be left or right child
     if (value < parentNode.value) {
-      // Position as left child
       finalX = parentNode._x - 60;
       finalY = parentNode._y + 80;
     } else {
-      // Position as right child
       finalX = parentNode._x + 60;
       finalY = parentNode._y + 80;
     }
   }
 
-  // Move directly to final position (no bottom center detour)
   await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(800)).attr("transform", `translate(${finalX},${finalY})`).on("end", res));
   
-  // Change color from orange to blue when attached
   await new Promise(res => {
     svg.select(`#${fid} circle`)
       .transition().duration(getAdjustedDuration(400))
@@ -537,14 +488,12 @@ async function animateTraversalAndPlace(path, value){
       .on("end", res);
   });
   
-  // Remove floating and let the real node appear
   await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(300)).style("opacity",0).on("end", function(){ 
     svg.select(`#${fid}`).remove(); 
     res(); 
   }));
 }
 
-// create an arcMap for a rotation step
 function buildArcMapForRotation(pivotNode){
   const pre = computePositions(avl.root);
   const affected = new Set();
@@ -561,7 +510,6 @@ function buildArcMapForRotation(pivotNode){
   return arcMap;
 }
 
-// Find unbalanced nodes in the tree
 function findUnbalancedNodes(node, unbalanced = []){
   if(!node) return unbalanced;
   if(Math.abs(node.balance) > 1){
@@ -572,7 +520,6 @@ function findUnbalancedNodes(node, unbalanced = []){
   return unbalanced;
 }
 
-// ---------------- Flows ----------------
 async function insertFlow(value){
   const tempAvl = new AVL();
   function cloneTree(node){
@@ -593,13 +540,11 @@ async function insertFlow(value){
   
   const path = tempAvl.insert(value);
   
-  // 1) Show traversal with floating node following path to final position
   enqueue(async () => {
     document.getElementById("steps").innerText = `Traversing to insert ${value}`;
     await animateTraversalAndPlace(path, value);
   });
 
-  // 2) Immediately add the node to tree and show it
   enqueue(async () => {
     document.getElementById("steps").innerText = `Attaching node ${value} to tree`;
     avl.insert(value);
@@ -607,7 +552,6 @@ async function insertFlow(value){
     await animateTreeTransition(400);
   });
 
-  // 3) Check for and highlight unbalanced nodes
   enqueue(async () => {
     const unbalanced = findUnbalancedNodes(avl.root);
     if(unbalanced.length > 0){
@@ -626,7 +570,6 @@ async function insertFlow(value){
     }
   });
 
-  // Perform rotations if any were recorded
   for(const step of path){
     if(step.type === "rotate"){
       enqueue(async () => {
@@ -645,7 +588,6 @@ async function insertFlow(value){
   });
 }
 
-// Fixed deletion flow - properly handles root node deletion and replacement
 async function deleteFlow(value){
   const nodeToDelete = avl.find(value);
   if (!nodeToDelete) {
@@ -658,7 +600,6 @@ async function deleteFlow(value){
   svg.selectAll("g.node").classed("glow-red", false);
   svg.selectAll("g.node").classed("glow-yellow", false);
 
-  // Store the node to be deleted for animation
   const nodeToDeletePos = {
     x: nodeToDelete._x || centerX, 
     y: nodeToDelete._y || height/2,
@@ -666,10 +607,8 @@ async function deleteFlow(value){
     value: nodeToDelete.value
   };
 
-  // Perform deletion and get the path
   const path = avl.delete(value);
   
-  // 1) traversal highlight to node to delete
   enqueue(async () => {
     document.getElementById("steps").innerText = `Traversing to delete ${value}`;
     const visits = path.filter(p => p.type === "visit");
@@ -678,58 +617,46 @@ async function deleteFlow(value){
     }
   });
 
-  // 2) Show deletion animation
   enqueue(async () => {
     document.getElementById("steps").innerText = `Removing node ${value}`;
     
-    // Check if this is a replacement case (node with two children)
     const replaceStep = path.find(p => p.type === "replace");
     
     if (replaceStep) {
-      // This is a node with two children being replaced
       const oldNode = replaceStep.replaced;
       const newNode = replaceStep.with;
       
-      // Highlight both nodes involved in replacement
       await highlightNode(oldNode, "glow-yellow", getAdjustedDuration(800));
       
       document.getElementById("steps").innerText = `Replacing ${oldNode.value} with ${newNode.value}`;
       
-      // Create floating node for the replacement value
       const fid = "floatreplace-" + Date.now();
       svg.append("g").attr("id", fid).attr("transform", `translate(${nodeToDeletePos.x},${nodeToDeletePos.y})`)
         .append("circle").attr("r", 18).attr("fill", "green");
       svg.select(`#${fid}`).append("text").attr("y",4).attr("text-anchor","middle").attr("fill","white").text(newNode.value);
 
-      // Update the tree structure
       drawStatic(avl.root);
       await animateTreeTransition(600);
       
-      // Remove floating node
       await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(300)).style("opacity",0).on("end", function(){ 
         svg.select(`#${fid}`).remove(); 
         res(); 
       }));
       
     } else {
-      // This is a leaf or single child node deletion
-      // Create floating node at the node's position
       const fid = "floatdel-" + Date.now();
       svg.append("g").attr("id", fid).attr("transform", `translate(${nodeToDeletePos.x},${nodeToDeletePos.y})`)
         .append("circle").attr("r", 18).attr("fill", "tomato");
       svg.select(`#${fid}`).append("text").attr("y",4).attr("text-anchor","middle").attr("fill","white").text(value);
 
-      // Hide the actual node being deleted
       await new Promise(res => {
         svg.selectAll("g.node").filter(d => d && d.id === nodeToDeletePos.id)
           .transition().duration(getAdjustedDuration(200)).style("opacity", 0).on("end", res);
       });
 
-      // Update the tree structure
       drawStatic(avl.root);
       await animateTreeTransition(400);
 
-      // Animate the deleted node shrinking to corner
       const targetX = 30, targetY = height - 30;
       await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(800)).attrTween("transform", function(){
         const ix = d3.interpolateNumber(nodeToDeletePos.x, targetX);
@@ -737,19 +664,16 @@ async function deleteFlow(value){
         return t => `translate(${ix(t)},${iy(t)})`;
       }).on("end", res));
       
-      // Fade out and remove the floating node
       await new Promise(res => svg.select(`#${fid}`).transition().duration(getAdjustedDuration(300)).style("opacity",0).on("end", function(){ 
         svg.select(`#${fid}`).remove(); 
         res(); 
       }));
     }
 
-    // Final tree update
     drawStatic(avl.root);
     await animateTreeTransition(400);
   });
 
-  // 3) Check for and highlight unbalanced nodes after deletion
   enqueue(async () => {
     const unbalanced = findUnbalancedNodes(avl.root);
     if(unbalanced.length > 0){
@@ -765,7 +689,6 @@ async function deleteFlow(value){
     }
   });
 
-  // 4) Animate rewire (rotations recorded in path) - highlight pivots & animate
   for(const step of path){
     if(step.type === "rotate"){
       enqueue(async () => {
@@ -777,7 +700,6 @@ async function deleteFlow(value){
     }
   }
 
-  // 5) final settle and snapshot
   enqueue(async () => {
     document.getElementById("steps").innerText = `Deletion ${value} complete. Tree ${avl.isBalanced() ? 'is balanced' : 'is NOT balanced'}`;
     await animateTreeTransition(400);
@@ -785,7 +707,6 @@ async function deleteFlow(value){
   });
 }
 
-// ---------------- Snapshots ----------------
 function snapshot(){
   function serialize(n){
     if(!n) return null;
@@ -813,7 +734,6 @@ async function renderSnapshot(index){
   await animateTreeTransition(400);
 }
 
-// ---------------- Print In-Order Traversal ----------------
 function printInOrder() {
   const output = document.getElementById("printOutput");
   const values = [];
@@ -834,7 +754,6 @@ function printInOrder() {
   }
 }
 
-// ----------------- UI wiring -----------------
 document.getElementById("insertBtn").addEventListener("click", () => {
   const v = parseInt(document.getElementById("insertValue").value);
   if(Number.isNaN(v)) return;
@@ -861,14 +780,12 @@ document.getElementById("printBtn").addEventListener("click", () => {
   printInOrder();
 });
 
-// Speed control event listeners
 document.getElementById("speed1x").addEventListener("click", () => setAnimationSpeed(1));
 document.getElementById("speed2x").addEventListener("click", () => setAnimationSpeed(2));
 document.getElementById("speed3x").addEventListener("click", () => setAnimationSpeed(3));
 document.getElementById("speed4x").addEventListener("click", () => setAnimationSpeed(4));
 
-// initial empty snapshot & draw
 snapshot();
 drawStatic(avl.root);
 animateTreeTransition(1);
-updateSpeedButtons(); // Set initial active button
+updateSpeedButtons(); 
